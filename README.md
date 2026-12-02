@@ -1,268 +1,167 @@
-# Safqa-Backend
+# Safqa — Backend API
 
-# Safqa Backend API
+**A good deal is never far away.**
 
-## Overview
+This is the REST API behind **Safqa**, an online marketplace for used goods in Bahrain. Sellers list items as a **fixed-price listing** or a **live auction**; buyers browse, bid or buy straight away, and every sale becomes an order. It is built with Node.js, Express and MongoDB, with JWT authentication.
 
-This repository contains the Node.js, Express and MongoDB backend for **Project Name**.
+Built as the third project of the General Assembly Software Engineering programme by a team of three.
 
-## Related Links
+**Frontend repository:** [Safqa-Frontend](https://github.com/A-Alsaffaf/Safqa-Frontend)
 
-- **Backend API:** Deployed Backend URL
-- **Frontend Application:** Deployed Frontend URL
-- **Frontend Repository:** Frontend Github Repository URL
+---
 
-## Technologies Used
+## Highlights
 
-- Node.js
-- Express
-- MongoDB
-- Mongoose
-- JSON Web Tokens or session authentication
-- bcrypt
-- dotenv
-- Morgan
-- Jest
-- Supertest
+- **Race-safe bidding.** A bid is only accepted if the auction's current bid hasn't changed since it was validated (a conditional `findOneAndUpdate`). If two people bid at the same moment, one succeeds and the other gets a `409` and is asked to bid again.
+- **Automatic auction closing.** A sweep runs on startup and then every minute. Ended auctions with a winning bid become `Sold` and an order is created for the winner; auctions with no bids become `Closed`. A repair step creates any order that failed to save, so no sale is lost.
+- **Buy now for both listing types.** Fixed-price listings and auctions with a buy-now price can be bought instantly, using the same conditional update so an item can't be sold twice.
+- **Ownership and role checks on the server.** Only a listing's seller can edit or remove it, sellers can't bid on or buy their own items, and admin-only routes read the user's role from the database (not just the token), so removed admins lose access immediately.
+- **Safe image uploads.** Images only, up to 5 MB each, stored with randomised file names.
+- **Soft delete.** Removed listings and deleted reports are kept in the database so existing orders and report history keep their details.
 
+## Tech stack
 
-## Features
+| Area | Tools |
+|---|---|
+| Runtime & framework | Node.js, Express 5 |
+| Database | MongoDB with Mongoose |
+| Auth | JSON Web Tokens (24h expiry), bcrypt password hashing |
+| Uploads | multer (disk storage) |
+| Other | cors, dotenv, morgan |
 
-- User registration
-- User login and logout
-- Authentication middleware
-- CRUD API endpoints
-- Request validation
-- MongoDB relationships
-- Rate Limiting
-- Clear Error Handling with proper status codes
-- Search and filtering
-- Automated API tests
-- Role-based or ownership-based authorization
-- Any other features you want to highlight
+## Project structure
 
-
-## Project Structure
-
-```text
-server/
-├── .github/
-├── config/
-├── controllers/
-├── middleware/
-├── models/
-├── routes/
-├── tests/
-├── app.js
-└── server.js
+```
+Safqa-Backend/
+├── config/        db.js — MongoDB connection
+├── middleware/    verifyToken, verifyAdmin, validateObjectId, upload (multer), rateLimiters
+├── models/        User, Listing, Bid, Order, Category, Report
+├── routes/        auth, listing, bid, order, category, report, watchlist
+├── utils/         closeAuction.js — auction sweep and order repair
+├── Docs/Assets/   ERD diagram
+└── server.js      app setup, routes and the auction timer
 ```
 
-### Folder Responsibilities
+## Getting started
 
-| Folder        | Purpose                                         |
-| ------------- | ----------------------------------------------- |
-| `config`      | Database and application configuration          |
-| `controllers` | HTTP request and response handling              |
-| `middleware`  | Authentication, validation and error middleware |
-| `models`      | Mongoose schemas and models                     |
-| `routes`      | Express route definitions                       |
-| `tests`       | Automated tests                                 |
-| `app.js`      | Express application configuration               |
-| `server.js`   | Database connection and server startup          |
-
-## Getting Started
-
-### Prerequisites
-
-Install:
-
-- node.js
-- MongoDB locally or a MongoDB Atlas account
-
-## Installation
-
-### 1. Clone the repository
+**Prerequisites:** Node.js and a MongoDB database (local or Atlas).
 
 ```bash
-git clone BACKEND_REPOSITORY_URL
-cd BACKEND_REPOSITORY_NAME
-```
-
-### 2. Install dependencies
-
-```bash
+git clone https://github.com/A-Alsaffaf/Safqa-Backend.git
+cd Safqa-Backend
 npm install
 ```
 
-### 3. Create the environment file
-
-Create `.env` in the root directory:
+Create a `.env` file in the project root:
 
 ```env
+MONGODB_URI=your-mongodb-connection-string
+JWT_SECRET=a-long-random-secret
 PORT=3000
-MONGODB_URI=your-connection-string
 CLIENT_URL=http://localhost:5173
-JWT_SECRET=unique-password-no-one-would-guess
 ```
 
-
-### 4. Start the development server
+Start the server:
 
 ```bash
-npm run dev
+npm run dev     # with nodemon
+npm start       # plain node
 ```
 
-The API should be available at:
+The API runs at `http://localhost:3000`. To try the admin routes, set a user's `role` to `Admin` directly in the database.
 
-```text
-http://localhost:3000
-```
+## Data model
 
-## Database Models
+![Entity relationship diagram](./Docs/Assets/ERD.svg)
 
-### User
+| Model | Key fields |
+|---|---|
+| **User** | username (unique), email (unique), hashedPassword, role (`User` / `Admin`), watchlist |
+| **Listing** | title, description, type (`Fixed` / `Auction`), condition (`New` / `Used` / `Damaged`), status (`Active` / `Sold` / `Closed` / `Removed`), seller, price, buyNowPrice, startingBid, currentBid, currentBidder, winner, startsAt, endsAt, images, categories |
+| **Bid** | auction, bidder, amount, placedAt |
+| **Order** | listing, buyer, seller, finalPrice, status |
+| **Category** | name |
+| **Report** | reporter, target listing, reason, description, status (`open` / `reviewed` / `dismissed`), soft-delete flag |
 
-| Field       | Type   | Rules                       |
-| ----------- | ------ | --------------------------- |
-| `username`  | String | Required, unique, trimmed   |
-| `email`     | String | Required, unique, lowercase |
-| `password`  | String | Required, hashed            |
-| `role`      | String | `user` or `admin`           |
-| `createdAt` | Date   | Generated automatically     |
-| `updatedAt` | Date   | Generated automatically     |
+## API endpoints
 
-One table for each model
-
-
-## Entity Relationships
-
-![alt text](image.png)
-
-
-
-## API Base URL
-
-Local development:
-
-```text
-http://localhost:3000
-```
-
-Production:
-
-```text
-https://your-deployed-api.com
-```
-
-## Endpoints
-
-### Dashboard
-
-| Method | Route | Description |
-|--------|-------|-------------|
-| GET | `/` | View Dashboard/Homepage |
+🔒 = requires a JWT (`Authorization: Bearer <token>`) · 🛡️ = admin only
 
 ### Auth
-
 | Method | Route | Description |
-|--------|-------|-------------|
-| GET | `/register` | View Register Page |
-| POST | `/register` | Submit form to create User |
-| GET | `/login` | View Login Page |
-| POST | `/login` | Submit form to log in |
-| POST | `/logout` | Log out current User |
-
-### Users
-
-| Method | Route | Description |
-|--------|-------|-------------|
-| GET | `/users/:id` | View User Profile |
-| GET | `/users/:id/edit` | View Edit User Page |
-| PUT | `/users/:id` | Submit form to update User |
+|---|---|---|
+| POST | `/auth/sign-up` | Create an account |
+| POST | `/auth/sign-in` | Log in and receive a JWT |
+| GET | `/auth/me` 🔒 | Get the logged-in user |
 
 ### Listings
-
 | Method | Route | Description |
-|--------|-------|-------------|
-| GET | `/listings` | View Listings Page (browse/search) |
-| GET | `/listings/new` | View Create Listing Page |
-| POST | `/listings` | Submit form to save Listing |
-| GET | `/listings/:id` | View Listing Details |
-| GET | `/listings/:id/edit` | View Edit Listing Page |
-| PUT | `/listings/:id` | Submit form to update Listing |
-| DELETE | `/listings/:id` | Submit form to set status: removed |
-| POST | `/listings/:id/buy-now` | Buy a fixed-price Listing (creates Order) |
+|---|---|---|
+| GET | `/listings` | All listings that aren't removed (`?filter=Fixed` or `?filter=Auction`) |
+| GET | `/listings/enums` | Allowed values for type, condition and status |
+| POST | `/listings` 🔒 | Create a listing |
+| POST | `/listings/upload` 🔒 | Upload listing images |
+| GET | `/listings/my-listings` 🔒 | The logged-in user's listings |
+| GET | `/listings/:listingId` | Listing details |
+| PUT | `/listings/:listingId` 🔒 | Edit a listing (seller only) |
+| DELETE | `/listings/:listingId` 🔒 | Remove a listing (seller only, soft delete) |
+| POST | `/listings/:listingId/buy-now` 🔒 | Buy a fixed-price item, or an auction with a buy-now price |
 
 ### Bids
-
 | Method | Route | Description |
-|--------|-------|-------------|
-| GET | `/listings/:id/bids` | View Bid History for an auction Listing |
-| POST | `/listings/:id/bids` | Submit form to place a Bid |
+|---|---|---|
+| GET | `/listings/:listingId/bids` | Bid history for an auction |
+| POST | `/listings/:listingId/bids` 🔒 | Place a bid |
+| GET | `/bids/my-bids` 🔒 | Auctions the user has bid on |
+
+### Watchlist
+| Method | Route | Description |
+|---|---|---|
+| GET | `/watchlist` 🔒 | The user's watchlist |
+| POST | `/watchlist/:listingId` 🔒 | Add a listing |
+| DELETE | `/watchlist/:listingId` 🔒 | Remove a listing |
 
 ### Orders
-
 | Method | Route | Description |
-|--------|-------|-------------|
-| GET | `/orders` | View User's Orders Page |
-| GET | `/orders/:id` | View Order Details |
-| PUT | `/orders/:id/status` | Submit form to update Order status (paid, shipped, completed) |
-
-### Reports
-
-| Method | Route | Description |
-|--------|-------|-------------|
-| POST | `/listings/:id/reports` | Submit form to report a Listing |
-| GET | `/admin/reports` | View Reports Page (filter by status) |
-| GET | `/admin/reports/:id` | View Report Details |
-| PUT | `/admin/reports/:id` | Submit form to update Report status (open, reviewed, dismissed) |
+|---|---|---|
+| GET | `/orders` 🔒 | The user's orders as buyer or seller |
+| GET | `/orders/:id` 🔒 | Order details |
+| PUT | `/orders/:id/status` 🔒🛡️ | Update order status |
 
 ### Categories
-
 | Method | Route | Description |
-|--------|-------|-------------|
-| GET | `/categories` | View All Categories |
-| GET | `/categories/:id` | View Listings in a Category |
-| POST | `/admin/categories` | Submit form to save Category |
-| PUT | `/admin/categories/:id` | Submit form to update Category |
-| DELETE | `/admin/categories/:id` | Submit form to delete Category |
+|---|---|---|
+| GET | `/categories` | All categories |
+| GET | `/categories/:categoryId` | One category |
+| POST | `/admin/categories` 🔒🛡️ | Create a category |
+| PUT | `/admin/categories/:categoryId` 🔒🛡️ | Rename a category |
+| DELETE | `/admin/categories/:categoryId` 🔒🛡️ | Delete a category |
 
-## Status Codes
-Use these or any other status codes you implemented
+### Reports
+| Method | Route | Description |
+|---|---|---|
+| POST | `/listings/:id/reports` 🔒 | Report a listing |
+| GET | `/admin/reports` 🔒🛡️ | All reports |
+| GET | `/admin/reports/:id` 🔒🛡️ | Report details |
+| PUT | `/admin/reports/:id` 🔒🛡️ | Update report status |
+| DELETE | `/admin/reports/:id` 🔒🛡️ | Delete a report (soft delete) |
+| DELETE | `/admin/listings/:id` 🔒🛡️ | Remove a reported listing |
 
-| Status | Meaning in this API                |
-| -----: | ---------------------------------- |
-|  `200` | Successful request                 |
-|  `201` | Resource created                   |
-|  `204` | Successful deletion with no body   |
-|  `400` | Invalid request                    |
-|  `401` | Authentication required or invalid |
-|  `403` | Authenticated but not permitted    |
-|  `404` | Resource not found                 |
-|  `409` | Resource conflict                  |
-|  `429` | Too many requests                  |
-|  `500` | Unexpected server error            |
+## Known limitations & next steps
 
-## Testing
+- Uploaded images are stored on the server's disk, so they won't survive a redeploy on hosts that reset the disk. Next step: cloud storage (e.g. S3).
+- Rate limiters for auth and general traffic are written (`middleware/rateLimiters.js`) but not yet applied to the routes.
+- Bidding, buying and auction closing use conditional updates rather than database transactions.
+- No password reset or email notifications yet.
 
-Run tests:
+## Team
 
-```bash
-npm test
-```
-
-Tests should use a dedicated test database or an in-memory database.
-
-## Future Enhancements
-
-
-## Team Members
-
-| Name           | GitHub           | Responsibilities       |
-| ------------   | ---------------- | ---------------------- |
-| Ahmed Alsaffaf | [GitHub profile] | N/A            |
-| Sayed Ali      | [GitHub profile] | N/A            |
-| Mohammed Ali   | [GitHub profile] | N/A            |
-
+| Name | GitHub | Responsibilities |
+|---|---|---|
+| Ahmed Alsaffaf (team lead) | [A-Alsaffaf](https://github.com/A-Alsaffaf) | Listing model and routes, image upload, bidding, buy now, auction closing, watchlist, auth middleware (JWT and admin checks); project planning with GitHub Projects |
+| Sayed Ali | [S3lii](https://github.com/S3lii) | Order and Category models and routes, auth routes |
+| Mohammed Ali | [BinALI13](https://github.com/BinALI13) | Report model and routes with soft delete, Bid model |
 
 ## Credits
+
+Thanks to our instructor [Mr. Omar](https://github.com/omarakamal) and the General Assembly teaching assistants for their guidance and feedback.
